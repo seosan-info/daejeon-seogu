@@ -154,26 +154,55 @@ def main():
     cand = [x for x in items if hav(ORIGIN, (float(x['lat']), float(x['lng']))) <= 200]
     print('within 200km', len(cand))
 
-    coords = [ORIGIN] + [(float(x['lat']), float(x['lng'])) for x in cand]
+    # OSRM table — 묶음마다 '서구청'을 첫 좌표(기준점)로 다시 넣고 잰다.
+    # (묶음의 첫 후보를 기준점으로 쓰면 후보끼리 거리를 재게 되어 값이 엉킨다 — 2026-12-13 수정)
+    CACHE_D = os.path.join(BASE, 'raw', 'kids_drive.json')
+    cache_d = {}
+    if os.path.exists(CACHE_D):
+        try:
+            cache_d = json.load(open(CACHE_D, encoding='utf-8'))
+        except Exception:
+            cache_d = {}
+    HOSTS = ['https://router.project-osrm.org/table/v1/driving/',
+             'https://routing.openstreetmap.de/routed-car/table/v1/driving/']
     dur = [None] * len(cand)
-    B = 90
-    for s in range(0, len(coords), B):
-        chunk = coords[s:s + B]
-        path = ';'.join(f'{lo:.6f},{la:.6f}' for la, lo in chunk)
-        url = f'https://router.project-osrm.org/table/v1/driving/{path}?sources=0&annotations=duration,distance'
-        for attempt in range(3):
+    miss = []
+    for i, x in enumerate(cand):
+        k = x['n'].strip() + '@' + f"{float(x['lat']):.5f},{float(x['lng']):.5f}"
+        if k in cache_d:
+            dur[i] = tuple(cache_d[k])
+        else:
+            miss.append(i)
+    print('cached', len(cand) - len(miss), 'miss', len(miss), flush=True)
+    B = 50                      # 기준점 1 + 후보 50 = 51 (OSRM table 좌표 상한 100 이내)
+    h = 0
+    for s in range(0, len(miss), B):
+        part = miss[s:s + B]
+        pts = [(float(cand[i]['lat']), float(cand[i]['lng'])) for i in part]
+        path = f'{ORIGIN[1]:.6f},{ORIGIN[0]:.6f}' + ''.join(f';{lo:.6f},{la:.6f}' for la, lo in pts)
+        got = None
+        for attempt in range(4):
+            url = HOSTS[(h + attempt) % len(HOSTS)] + path + '?sources=0&annotations=duration,distance'
             try:
-                with urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'seogu-build/1.0'}), timeout=60) as r:
-                    js = json.loads(r.read().decode())
-                for i, (du, di) in enumerate(zip(js['durations'][0][1:], js['distances'][0][1:])):
-                    idx = s + i - 1
-                    if 0 <= idx < len(dur):
-                        dur[idx] = (du, di)
+                with urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'}), timeout=90) as r:
+                    got = json.loads(r.read().decode())
+                h += attempt
                 break
             except Exception as e:
-                print('osrm retry', s, e, flush=True)
-                time.sleep(3 + attempt)
-        time.sleep(0.4)
+                print('osrm retry', s, HOSTS[(h + attempt) % len(HOSTS)], e, flush=True)
+                time.sleep(4 + attempt * 5)
+        if not got:
+            print('osrm skip chunk', s, flush=True)
+            continue
+        for k2, idx in enumerate(part):
+            try:
+                dur[idx] = (got['durations'][0][k2 + 1], got['distances'][0][k2 + 1])
+                cache_d[cand[idx]['n'].strip() + '@' + f"{float(cand[idx]['lat']):.5f},{float(cand[idx]['lng']):.5f}"] = list(dur[idx])
+            except Exception:
+                dur[idx] = None
+        json.dump(cache_d, open(CACHE_D, 'w', encoding='utf-8'), ensure_ascii=False)
+        print('routed chunk', s, len(part), 'ok', sum(1 for i in part if dur[i]), flush=True)
+        time.sleep(1.0)
     ok = [(x, d) for x, d in zip(cand, dur) if d and d[0] is not None]
     print('routed', len(ok))
 
