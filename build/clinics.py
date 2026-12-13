@@ -21,9 +21,13 @@ def rows(fn):
 
 
 def hm(v):
+    """'900'/'18'/'1830' → '09:00'/'18:00'/'18:30'. 1~2자리는 시(hour)로 본다."""
     v = (v or '').strip()
     if not v or not v.isdigit():
         return ''
+    if len(v) <= 2:
+        h = int(v)
+        return f"{h:02d}:00" if h < 24 else ''
     v = v.zfill(4)
     return f"{v[:2]}:{v[2:]}"
 

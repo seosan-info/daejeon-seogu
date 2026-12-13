@@ -123,6 +123,7 @@ def main():
         ('seosan-info.github.io/daejeon</i>', 'seosan-info.github.io/daejeon-seogu</i>'),
         ('seosan-info.github.io/daejeon<', 'seosan-info.github.io/daejeon-seogu<'),
         ('manifest.json', 'manifest.webmanifest'),
+        (' · 대전 ${b.stores.length}곳', ' · 서구 ${b.stores.length}곳'),
     ]
     for a, b in pairs:
         tpl = tpl.replace(a, b)

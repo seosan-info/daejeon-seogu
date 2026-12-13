@@ -80,6 +80,33 @@ BAD_RE = re.compile(r'(차로|기준)\s*약?\s*\d+분|에서\s*차로')
 LOCAL = ('대전', '서구')
 
 
+def kakao_search(q):
+    url = 'https://search.map.kakao.com/mapsearch/map.daum?q=' + urllib.parse.quote(q)
+    try:
+        req = urllib.request.Request(url, headers={'User-Agent': UA})
+        with urllib.request.urlopen(req, timeout=20) as r:
+            pl = json.loads(r.read().decode('utf-8', 'replace')).get('place') or []
+        for p in pl:
+            if p.get('lat') and '대전' in ((p.get('address') or '') + (p.get('new_address') or '')):
+                return float(p['lat']), float(p['lon']), (p.get('new_address') or p.get('address') or '')
+    except Exception as e:
+        print('kakao', e, flush=True)
+    return None
+
+
+def drive_min(lat, lng):
+    url = f'https://router.project-osrm.org/route/v1/driving/{ORIGIN[1]},{ORIGIN[0]};{lng},{lat}?overview=false'
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'seogu-build/1.0'}), timeout=30) as r:
+                js = json.loads(r.read().decode())
+            return max(1, round(js['routes'][0]['duration'] / 60 * 1.03))
+        except Exception as e:
+            print('osrm one', e, flush=True)
+            time.sleep(2)
+    return None
+
+
 def clean_desc(x, mins, km):
     d = (x.get('desc') or '').strip()
     if d and not BAD_RE.search(d) and len(d) < 180 and '서구청' not in d:
@@ -178,6 +205,47 @@ def main():
             'src': '카카오맵·지방자치단체 공식 안내 확인',
         }
         out.append(item)
+    # 나들이로 보기 어려운 상가·시설 이름은 뺀다(다른 지역 풀에서 섞여 들어온 것)
+    BAD_NAME = re.compile(r'(시장|상가|카페|식당|음식점|학원|병원|약국|부동산|아파트|주차장|정류장|터미널|'
+                          r'마트|편의점|은행|노래방|PC방|모텔|호텔|당구장|사우나|찜질방|이발|미용|세탁|철물|'
+                          r'공인중개|주유|충전소|판매|매장|대리점)')
+    out = [z for z in out if not BAD_NAME.search(z['n'])]
+
+    # 대전 시내 대표 명소 중 풀에 없던 곳 보강(좌표는 카카오맵 검색, 시간은 같은 OSRM 기준)
+    CURATED = [
+        ('뿌리공원', '공원·테마', 'park', '무료', '09:00~22:00(동절기 단축)'),
+        ('대전시립미술관', '미술관', 'museum', '무료', '10:00~18:00 (월 휴관)'),
+        ('이응노미술관', '미술관', 'museum', '요금 확인 필요', '10:00~18:00 (월 휴관)'),
+        ('대전시립박물관', '박물관', 'museum', '무료', '10:00~18:00 (월 휴관)'),
+        ('대전시민천문대', '과학관', 'museum', '무료', '운영시간 확인 필요'),
+    ]
+    have = {norm(z['n']) for z in out}
+    for nm, kind, kt, fee, hours in CURATED:
+        if norm(nm) in have:
+            continue
+        co = kakao_search(nm + ' 대전')
+        if not co:
+            print('curated miss', nm)
+            continue
+        lat, lng, addr = co
+        mins = drive_min(lat, lng)
+        if mins is None or mins > 180:
+            continue
+        band = '1h' if mins <= 60 else ('2h' if mins <= 120 else '3h')
+        km = round(hav(ORIGIN, (lat, lng)), 1)
+        out.append({
+            'n': nm, 'region': '대전', 'min': mins, 'km': km, 'band': band, 'g': band,
+            'age': '전체', 'fee': fee, 'hours': hours, 'addr': addr,
+            'lat': lat, 'lng': lng, 'indoor': False, 'kind': kind, 'kt': kt, 'cat': 'kids',
+            'desc': f"대전에 있는 {kind}입니다. 서구청에서 차로 약 {mins}분({km}km) 거리입니다.",
+            'drive_from': '서구청',
+            'note': f"거리·시간: 서구청 출발 OSRM 도로경로 ×1.03 보정 = {mins}분 · {km}km (2026-12-13 기준)",
+            'naver': 'https://map.naver.com/p/search/' + urllib.parse.quote(nm + ' 대전'),
+            'kakao': 'https://map.kakao.com/?q=' + urllib.parse.quote(nm + ' 대전'),
+            'src': '카카오맵·지방자치단체 공식 안내 확인',
+        })
+        print('curated +', nm, mins, band)
+
     order = {'1h': 0, '2h': 1, '3h': 2}
     out.sort(key=lambda z: (order[z['band']], z['min'], z['n']))
     json.dump(out, open(OUT, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
