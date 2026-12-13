@@ -44,6 +44,16 @@ python3 build/build_seogu.py     # index.html · data-clinic.js
 python3 tools/gen_guide.py       # guide/ · sitemap.xml
 ```
 
+## 검증 결과 (2026-12-13)
+
+- 인라인 JS 5블록 + `data-clinic.js` + `sw.js` esprima 문법 오류 0
+- Playwright(Chromium headless) 384·390px: 문서 `scrollWidth == innerWidth` → 가로 넘침 0px (9개 탭 전부), 콘솔·페이지 오류 0
+- 동 필터: 둔산동 선택 시 병의원·약국 1,198 → 432, 다시 전체 1,198 (`.townrow` nowrap·overflow-x:auto·border-radius:999px, 버튼 23개, 건수 많은 순)
+- 실시간핫딜: 공용 `hotdeal/deals.json` 로드해 카드 12개 표시(전체 1,044개)
+- 버스: 시내버스 117개 노선 + TAGO 실시간 도착·정류장 검색 동작, 도시철도 1호선 서구 7개 역 표 렌더
+- `/guide/` 26쪽·`/sitemap.xml`·`/robots.txt`·`/manifest.webmanifest`·`/sw.js`·`/data-clinic.js`·이미지 모두 200 (로컬 서버)
+- 화면 캡처: `verify-shots/` (root·clinic·mart·fitness·park·kids·events·deal·bus·hotdeal·townrow·subway)
+
 ## 검증
 
 ```bash
