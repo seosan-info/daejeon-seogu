@@ -1,0 +1,4 @@
+raw/
+verify-shots/
+__pycache__/
+*.pyc
