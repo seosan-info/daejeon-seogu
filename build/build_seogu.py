@@ -250,7 +250,8 @@ def main():
             {'line': '1호선', 'st': '갑천역', 'note': '서구 만년동 · 갑천 수변공원 방면'},
         ],
     }
-    data = {'places': shops + clinics, 'kids': kids_src, 'parks': [], 'events': events,
+    # 병의원·약국은 data-clinic.js 로 분리해 싣는다(템플릿이 로드 후 concat) — 여기서 또 넣으면 2배가 된다
+    data = {'places': shops, 'kids': kids_src, 'parks': [], 'events': events,
             'deals': deals, 'bus': bus, 'meta': meta}
     js = json.dumps(data, ensure_ascii=False, separators=(',', ':'))
     i = tpl.index('const DATA = ')

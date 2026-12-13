@@ -26,9 +26,13 @@ def main():
     R = {'widths': {}, 'tabs': {}, 'tabcards': {}, 'errors': [], 'pages': {},
          'undef': 0, 'nan': 0, 'tel010': 0, 'other_region': {}, 'geo': {}, 'overflow': [],
          'townrow': {}}
+    SHOTS = os.path.join(ROOT, 'verify-shots')
+    os.makedirs(SHOTS, exist_ok=True)
     from playwright.sync_api import sync_playwright
+    exe = os.environ.get('PW_CHROME')
     with sync_playwright() as p:
-        b = p.chromium.launch()
+        b = p.chromium.launch(executable_path=exe, args=['--no-sandbox', '--disable-dev-shm-usage'],
+                              env=dict(os.environ)) if exe else p.chromium.launch()
         for w in WIDTHS:
             ctx = b.new_context(viewport={'width': w, 'height': 860}, is_mobile=True, has_touch=True, locale='ko-KR')
             pg = ctx.new_page()
@@ -39,6 +43,7 @@ def main():
             pg.wait_for_timeout(2500)
             R['widths'][str(w)] = (pg.evaluate('document.documentElement.scrollWidth'),
                                    pg.evaluate('window.innerWidth'))
+            pg.screenshot(path=os.path.join(SHOTS, f'root-{w}.png'))
             tabs = pg.eval_on_selector_all('#tabs [role=tab]', 'els=>els.map(e=>e.textContent.trim())')
             R['tabs'][str(w)] = tabs
             detail = {}
@@ -55,6 +60,11 @@ def main():
                 if sw > iw + 1:
                     R['overflow'].append((w, label, sw, iw))
                 detail[label] = cards
+                if w == 384:
+                    nm = {'🏥 병의원·약국': 'clinic', '🛒 마트·편의': 'mart', '🚗 나들이': 'kids',
+                          '🎉 축제·공연': 'events', '🎁 내주변할인': 'deal', '🚌 버스노선표': 'bus',
+                          '🛝 놀이터·키즈': 'park', '실시간핫딜': 'hotdeal', '💪 운동·체육': 'fitness'}.get(label, label)
+                    pg.screenshot(path=os.path.join(SHOTS, f'{nm}-384.png'), full_page=False)
             R['tabcards'][str(w)] = detail
 
             # 동 필터 — 둔산동 선택 후 병의원 탭 건수 변화
@@ -74,6 +84,8 @@ def main():
                                  " n:r.querySelectorAll('button').length,"
                                  " order:[...r.querySelectorAll('button')].slice(0,5).map(x=>x.textContent)};})()")
                 R['townrow'][str(w)] = {'before': before, 'after': after, 'count': cnt, **tw}
+                if w == 384:
+                    pg.screenshot(path=os.path.join(SHOTS, 'townrow-384.png'))
                 btn2 = pg.query_selector('#townrow button[data-town="all"]')
                 if btn2:
                     btn2.click()
