@@ -1,7 +1,6 @@
 # 대전 서구 생활정보 (daejeon-seogu)
 
-대전광역시 서구의 생활 정보를 한 장에 모은 정적 사이트입니다. 로컬 전용으로 구축·검증했고,
-GitHub 저장소 생성·푸시·Pages 활성화는 하지 않았습니다(2026-12-13 작업 지시).
+대전광역시 서구의 생활 정보를 한 장에 모은 정적 사이트입니다. 2026-12-13 로컬 전용으로 구축·검증한 뒤, 2026-12-19 2MB 경량화를 거쳐 `seosan-info/daejeon-seogu` 저장소로 배포했습니다(`https://seosan-info.github.io/daejeon-seogu/`).
 
 - 주소(배포 시): `https://seosan-info.github.io/daejeon-seogu/`
 - 기준 템플릿: 대전광역시 사이트 최신본(`https://seosan-info.github.io/daejeon/`, 2026-12-13)
@@ -67,3 +66,10 @@ python3 build/audit.py           # 구조·중복 id·데이터 정합·가로 �
 python3 build/jstest.py          # quickjs + 최소 DOM 셰임으로 9개 탭 렌더·동 필터·검색 실행
 python3 build/verify.py          # Playwright(Chromium) 실측 — 브라우저 시스템 라이브러리가 있는 환경에서만 동작
 ```
+
+## 2MB 경량화 (2026-12-19)
+
+- `index.html` 인라인 `DATA`(약 1.7~2.2MB)를 `data/*.json` 7개(`places`·`kids`·`parks`·`events`·`deals`·`bus`·`meta`)로 나눠 외부화했습니다. 메인 스크립트는 async IIFE 로 감싸 시작 시 `loadSiteData()` 로 병렬 fetch 합니다(대전 통합 허브 2026-12-14 변환과 같은 구조).
+- `index.html` 2.1~2.6MB → 386~400KB. 배포 트리에서 2MB 초과 파일 0건.
+- 빌드 원본 `data/*.json`(kids_raw·shops·kakao_extra 등)은 `build/datasrc/`로 옮겼고, `build/`·`raw/`·`verify-shots/`·`hira/`·`index.template.html` 은 `.gitignore` 로 추적에서 제외했습니다.
+- 같은 날 06:00 정기 갱신 규칙대로 만료 할인·종료 축제를 정리하고(기준일 2026-12-19) `tools/gen_guide.py` 로 guide/·sitemap.xml 을 다시 만들었습니다. `tools/gen_guide.py` 는 `data/*.json` 을 읽도록 패치했습니다.

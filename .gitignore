@@ -1,4 +1,8 @@
 raw/
+build/
 verify-shots/
+hira/
 __pycache__/
 *.pyc
+index.template.html
+{build,data,raw,tools}/
