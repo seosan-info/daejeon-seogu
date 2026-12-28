@@ -907,7 +907,7 @@ def _event_end_date(e, s, en):
 
 def event_ld(e: dict) -> dict:
     o = {"@type": "Event", "name": e.get("name") or ""}
-    s, en = parse_period(e.get("period"))
+    s, en = period_dates(e)
     en = _event_end_date(e, s, en)
     if s:
         o["startDate"] = s
