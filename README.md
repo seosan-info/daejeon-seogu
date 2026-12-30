@@ -23,7 +23,7 @@
 ## 화면
 
 - 상단 노란색 띠배너(`.dealdock`, 천안 스타일 4) → `hotdeal/` (설치 앱 모드에서는 `hotdeal/?app=1`)
-- `🔥 실시간핫딜` 탭은 `https://seosan-info.github.io/hotdeal/deals.json` 을 그대로 읽어 렌더
+- `🔥 실시간핫딜` 탭은 `https://today-local.com/hotdeal/deals.json` 을 그대로 읽어 렌더
 - 동 필터(`.townrow`): 둥근 필, 가로 1줄 스크롤(`flex-wrap:nowrap; overflow-x:auto`),
   건수 많은 동네 우선, 켜진 동을 다시 누르면 전체
 - 상단 `🏠 대전 통합생활정보` 버튼은 현재 창에서 `https://seosan-info.github.io/daejeon/` 로 이동
